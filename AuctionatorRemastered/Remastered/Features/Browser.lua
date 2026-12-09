@@ -15,6 +15,17 @@ end)
 
 local window, search, scroll, info, countText, detailName, detailInfo, icon, historyScroll, detailFrame
 local snapshot, results, rows, categoryButtons, historyRows = {}, {}, {}, {}, {}
+local itemLevelRefreshPending=false
+local function refreshRowItemLevel(row)
+    local entry=row.data
+    if not entry or entry.itemLevel or (entry.class~="Armor" and entry.class~="Weapon") then return end
+    local meta=Atr_GetBrowserItemMetadata(entry.name,{id=entry.itemKey or entry.link})
+    if meta.itemLevel then
+        entry.itemLevel=meta.itemLevel
+        row.fields[2]:SetText(tostring(meta.itemLevel))
+        itemLevelRefreshPending=true
+    end
+end
 local selected, selectedClass, sortKey, descending, history = nil, nil, "name", false, {}
 local searchLinkTarget = false
 local selectedSubclass, selectedSlot, categoryScroll, expandedClass, expandedSubclass
@@ -75,10 +86,11 @@ local function render()
             row.icon:SetTexture(data.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
             row.fields[1]:SetText(data.name)
             row.fields[1]:SetTextColor(1,1,1)
-            row.fields[2]:SetText(money(data.price))
-            row.fields[3]:SetText(money(data.reference))
-            row.fields[4]:SetText(Atr_MarketPercentText(data.itemKey or data.name, data.price, 1, db()))
-            row.fields[5]:SetText(age(data.seen))
+            row.fields[2]:SetText(data.itemLevel and tostring(data.itemLevel) or "–")
+            row.fields[3]:SetText(money(data.price))
+            row.fields[4]:SetText(money(data.reference))
+            row.fields[5]:SetText(Atr_MarketPercentText(data.itemKey or data.name, data.price, 1, db()))
+            row.fields[6]:SetText(age(data.seen))
             if selected and (selected.itemKey or selected.name) == (data.itemKey or data.name) then row:LockHighlight() else row:UnlockHighlight() end
             row:Show()
         else row:Hide() end
@@ -363,7 +375,7 @@ local function createWindow()
         end)
         categoryButtons[i]=b
     end
-    local specs = {{"Item",56,226,"name"},{"Lowest / item",285,115,"price"},{"Reference",410,115,"reference"},{"Market %",535,80,"percent"},{"Updated",625,110,"seen"}}
+    local specs = {{"Item",56,176,"name"},{"iLvl",238,42,"itemLevel"},{"Lowest / item",285,115,"price"},{"Reference",410,115,"reference"},{"Market %",535,80,"percent"},{"Updated",625,110,"seen"}}
     for _, spec in ipairs(specs) do
         local key = spec[4]
         local header=CreateFrame("Button","Atr_BrowserSort_"..key,window)
@@ -374,7 +386,7 @@ local function createWindow()
         header.arrow=header:CreateTexture(nil,"OVERLAY");header.arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
         header.arrow:SetSize(8,8);header.arrow:SetPoint("RIGHT",header,"RIGHT",0,0);header.arrow:Hide()
         header:SetScript("OnClick",function()
-            if sortKey==key then descending=not descending else sortKey=key;descending=key=="seen" end
+            if sortKey==key then descending=not descending else sortKey=key;descending=key=="seen" or key=="itemLevel" end
             applyFilters()
         end)
         headerButtons[key]=header
@@ -428,6 +440,7 @@ local function createWindow()
         end)
         row:SetScript("OnEnter",function(self)
             local entry=self.data;if not entry then return end
+            self.itemLevelHover=true;self.itemLevelWait=0
             GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
             tooltipHasPrice=false
             if entry.link then GameTooltip:SetHyperlink(entry.link) else GameTooltip:AddLine(entry.name,1,0.82,0) end
@@ -439,10 +452,15 @@ local function createWindow()
             end
             if entry.historyDays < 3 then GameTooltip:AddLine("* Preliminary: fewer than 3 history days.",1,0.82,0) end
             GameTooltip:Show()
+            refreshRowItemLevel(self)
         end)
         -- Item-cache/recipe addons can rebuild the tooltip after SetHyperlink.
         -- Restore only our saved-price fallback, without rebuilding the item tip.
-        row:SetScript("OnUpdate",function(self)
+        row:SetScript("OnUpdate",function(self,elapsed)
+            if self.itemLevelHover then
+                self.itemLevelWait=(self.itemLevelWait or 0)+(elapsed or 0)
+                if self.itemLevelWait>=.2 then self.itemLevelWait=0;refreshRowItemLevel(self) end
+            end
             if not tooltipHasPrice and self.data and GameTooltip:IsShown() and GameTooltip:GetOwner()==self then
                 GameTooltip:AddLine("Saved lowest / item: "..money(self.data.price),1,1,1)
                 GameTooltip:AddLine("Updated: "..age(self.data.seen),0.8,0.8,0.8)
@@ -451,7 +469,7 @@ local function createWindow()
                 GameTooltip:Show()
             end
         end)
-        row:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        row:SetScript("OnLeave",function(self) self.itemLevelHover=false;GameTooltip:Hide() end)
         rows[i]=row
     end
     countText=text(window,"",208,-417)
@@ -501,6 +519,7 @@ local function createWindow()
     end)
     local wasMouseDown = false
     window:SetScript("OnUpdate", function()
+        if itemLevelRefreshPending then itemLevelRefreshPending=false;applyFilters(true) end
         local down = IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")
         if down and not wasMouseDown and (search:HasFocus() or searchLinkTarget) and not MouseIsOver(search) and not IsShiftKeyDown() then searchLinkTarget=false;search:ClearFocus() end
         wasMouseDown = down
