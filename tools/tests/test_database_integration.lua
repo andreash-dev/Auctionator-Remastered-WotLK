@@ -260,6 +260,11 @@ for i=2,100 do listings[i]={name='Sword of the Bear',link=bear,count=1,buyout=2,
 advance=.001;scan.Tick();advance=0
 check(scan.scanned>0 and scan.scanned<100,'Analysis yields when the frame time budget is exhausted')
 Atr_FullScanCancel()
+-- The row cap also yields, so uncached item queries are spread across frames.
+listings=single(1);for i=2,400 do listings[i]={name='Sword of the Bear',link=bear,count=1,buyout=2,quality=2} end
+Atr_FullScanStart(true);gAtr_FullScanState=ATR_FS_ANALYZING;scan.Tick()
+check(scan.maxRows<=200 and scan.scanned==scan.maxRows,'Analysis reads at most maxRows rows per frame')
+Atr_FullScanCancel()
 -- The database commit's counters count ID variants, including shared names.
 listings={{name='Shared',link=link(300,0,'Shared'),count=1,buyout=321,quality=1},
  {name='Shared',link=link(301,0,'Shared'),count=1,buyout=322,quality=1}}
@@ -302,7 +307,7 @@ Atr_FullScanStart();scan.Tick();Atr_FullScanAnalyze()
 check(scan.completedScanned==50,'Completed slow page checkpoint advances only after all rows')
 scan.Tick();listings={}
 for i=51,100 do listings[#listings+1]={name='Stopped '..i,link=link(500000+i,0,'Stopped '..i),count=1,buyout=i,quality=1} end
-scan.maxRows=1;Atr_FullScanAnalyze();scan.maxRows=1000
+local savedMaxRows=scan.maxRows;scan.maxRows=1;Atr_FullScanAnalyze();scan.maxRows=savedMaxRows
 check(scan.scanned==51 and scan.completedScanned==50,'Half-read page does not advance the checkpoint')
 Atr_FullScanStopAndSave();drainScan()
 check(scan.result.stopped and not scan.result.complete and scan.result.auctions==50,'Stop and save publishes an explicitly incomplete result')

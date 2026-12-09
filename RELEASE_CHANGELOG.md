@@ -4,6 +4,13 @@ A remastered edition of Auctionator 3.1.5 for World of Warcraft: Wrath of the Li
 
 **Auctionator Remastered by Nisho.** Based on the original Auctionator by **Zirco (Thunderhorn US)**. Original contributor credits are retained.
 
+## Unreleased
+
+- Offline Browser: add a sortable item level (iLvl) column for weapons and armor.
+- Fix Swedish and French locale files: convert them from Windows-1252 to UTF-8 so accented characters display correctly, and fix a few broken escapes and a Swedish typo.
+- Fast full scan: read at most 150 auction rows per frame (previously 1000), in addition to the existing 3 ms frame budget. Reading uncached rows makes the client query the server for item details, so this spreads those queries out. An attempt to reduce Warmane disconnects; not a guaranteed fix.
+- Add a full-scan phase log (`/atrscanlog`, `/atrscanlog clear`). It keeps the last 10 scans with phase, rows read, latency and client stalls, and reports an interrupted scan in chat after a disconnect. It only observes and never sends queries.
+
 ## 1.0.1 — 2026-11-26
 
 - Isolate Remastered version requests and replies from original Auctionator's addon-message channel, preventing original version 3.1.5 from being reported as an update to Remastered 1.x.
