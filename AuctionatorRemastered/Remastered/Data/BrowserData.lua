@@ -87,23 +87,27 @@ end
 local function validQuality(value)
     if type(value)=="number" and value>=0 and value<=7 and value==math.floor(value) then return value end
 end
-local function remember(name, link, quality, class, subclass, texture, equipLoc)
+local function validItemLevel(value)
+    if type(value)=="number" and value>0 and value<math.huge and value==math.floor(value) then return value end
+end
+local function remember(name, link, quality, class, subclass, texture, equipLoc, itemLevel)
     if type(name)~="string" or name=="" then return end
     quality=validQuality(quality)
     local item = metadata(name,link)
-    local oldLink,oldQuality,oldClass,oldSubclass,oldTexture,oldSlot=item.link,item.quality,item.class,item.subclass,item.texture,item.equipLoc
+    local oldLink,oldQuality,oldClass,oldSubclass,oldTexture,oldSlot,oldLevel=item.link,item.quality,item.class,item.subclass,item.texture,item.equipLoc,item.itemLevel
     item.link, item.quality = link or item.link, quality or item.quality
     item.class, item.subclass = className(class) or item.class, subclass or item.subclass
     item.texture = texture or item.texture
+    item.itemLevel=validItemLevel(itemLevel) or item.itemLevel
     if type(equipLoc)=="string" and equipLoc~="" then item.equipLoc=equipLoc end
     if Atr_DatabaseInvalidate and (oldLink~=item.link or oldQuality~=item.quality or oldClass~=item.class
-        or oldSubclass~=item.subclass or oldTexture~=item.texture or oldSlot~=item.equipLoc) then Atr_DatabaseInvalidate() end
+        or oldSubclass~=item.subclass or oldTexture~=item.texture or oldSlot~=item.equipLoc or oldLevel~=item.itemLevel) then Atr_DatabaseInvalidate() end
 end
 local function cachedInfo(lookup)
     if not lookup then return nil end
-    local name, link, quality, _, _, class, subclass, _, equipLoc, texture = GetItemInfo(lookup)
-    if name then remember(name, link, quality, class, subclass, texture, equipLoc) end
-    return link, quality, className(class), subclass, texture, equipLoc
+    local name, link, quality, itemLevel, _, class, subclass, _, equipLoc, texture = GetItemInfo(lookup)
+    if name then remember(name, link, quality, class, subclass, texture, equipLoc, itemLevel) end
+    return link, quality, className(class), subclass, texture, equipLoc, validItemLevel(itemLevel)
 end
 
 -- Capture static item metadata while Full Scan still owns the returned rows.
@@ -123,7 +127,7 @@ local function validItemLink(link,name)
     return link
 end
 local function needsDetails(item)
-    return not (item and item.id and item.link and item.class and item.subclass and validTexture(item.texture) and item.quality~=nil and ((item.class~="Armor" and item.class~="Weapon") or item.equipLoc))
+    return not (item and item.id and item.link and item.class and item.subclass and validTexture(item.texture) and item.quality~=nil and ((item.class~="Armor" and item.class~="Weapon") or (item.equipLoc and validItemLevel(item.itemLevel))))
 end
 function Atr_BrowserBeginFullScanMetadata()
     fullScanItems,cacheQueue,cacheHead={},nil,1
@@ -163,12 +167,12 @@ local function cachedFullScanDetails(name,identity)
     local item=metadata(name,identity)
     if type(item)~="table" then return false end
     if not needsDetails(item) then return true end
-    local ok,knownName,link,quality,_,_,class,subclass,_,equipLoc,texture=pcall(GetItemInfo,item.link or name)
+    local ok,knownName,link,quality,itemLevel,_,class,subclass,_,equipLoc,texture=pcall(GetItemInfo,item.link or name)
     if not ok or knownName~=name then return false end
     -- Prefer the exact auction link (including random suffixes) over a cache
     -- link. Only use name lookup links when they describe this exact item name.
     link=validItemLink(link,name)
-    remember(name,item.link or link,quality,class,subclass,validTexture(texture) and texture or nil,equipLoc)
+    remember(name,item.link or link,quality,class,subclass,validTexture(texture) and texture or nil,equipLoc,itemLevel)
     item.id=(item.link and item.link:match("item:(%d+)")) or item.id
     return not needsDetails(item)
 end
@@ -225,20 +229,29 @@ local function itemLookup(name, data)
     if not itemID and AUCTIONATOR_PRICING_HISTORY and AUCTIONATOR_PRICING_HISTORY[name] then
         itemID = AUCTIONATOR_PRICING_HISTORY[name].is
     end
-    if itemID then
+    if itemID and not lookup then
         local id, suffix = tostring(itemID):match("^(%d+):?(-?%d*)")
         if id then lookup = "item:"..id..":0:0:0:0:0:"..(suffix ~= "" and suffix or "0")..":0" end
     end
-    local link, quality, class, subclass, texture, equipLoc = cachedInfo(lookup or name)
-    if not link and lookup then link, quality, class, subclass, texture, equipLoc = cachedInfo(name) end
+    local link, quality, class, subclass, texture, equipLoc, itemLevel = cachedInfo(lookup or name)
+    if not link and lookup then link, quality, class, subclass, texture, equipLoc, itemLevel = cachedInfo(name) end
+    local resolvedClass=class or className(data.cc) or className(cached.class) or base.class
+    -- GetItemInfo also returns internal levels for junk, bags, coins, etc.
+    -- This column describes equipment, not those hidden template values.
+    local equipmentLevel
+    if resolvedClass=="Weapon" or resolvedClass=="Armor" then
+        local expected=identity and identity.Parse(data.id or itemID)
+        if expected and link and identity.Parse(link)~=expected then itemLevel=nil end
+        equipmentLevel=validItemLevel(itemLevel) or validItemLevel(cached.itemLevel) or validItemLevel(base.itemLevel)
+    end
     return link or cached.link or baseLink, quality or cached.quality or base.quality,
-        class or className(data.cc) or className(cached.class) or base.class,
-        subclass or cached.subclass or base.subclass, texture or cached.texture or base.texture, (equipLoc~="" and equipLoc) or cached.equipLoc or base.equipLoc
+        resolvedClass, subclass or cached.subclass or base.subclass, texture or cached.texture or base.texture,
+        (equipLoc~="" and equipLoc) or cached.equipLoc or base.equipLoc, equipmentLevel
 end
 -- Share the browser's cached/base/live classification without rebuilding prices.
 function Atr_GetBrowserItemMetadata(name,data)
-    local link,quality,class,subclass,texture,equipLoc=itemLookup(name,data or {})
-    return {link=link,quality=quality,class=class or "Unclassified",subclass=subclass,texture=texture,equipLoc=equipLoc}
+    local link,quality,class,subclass,texture,equipLoc,itemLevel=itemLookup(name,data or {})
+    return {link=link,quality=quality,class=class or "Unclassified",subclass=subclass,texture=texture,equipLoc=equipLoc,itemLevel=itemLevel}
 end
 local function savedPrice(data)
     if type(data.mr) == "number" and data.mr > 0 then return data.mr end
@@ -257,14 +270,14 @@ function Atr_BuildBrowserSnapshot()
     for name, data, itemKey in iterate,state,seed do
         local price=type(data)=="table" and savedPrice(data)
         if type(name) == "string" and price then
-            local link, quality, class, subclass, texture, equipLoc = itemLookup(name, data)
+            local link, quality, class, subclass, texture, equipLoc, itemLevel = itemLookup(name, data)
             local reference, _, historyDays = Atr_MarketReference(itemKey or name, database)
             result[#result + 1] = {
                 name = name, itemKey=itemKey, identityPending=(Atr_DatabaseHandles and Atr_DatabaseHandles(database) and not itemKey) or false, price = price, partial=data._partial==true, seen = tonumber(data.lastScan),
                 reference = reference, historyDays = historyDays or 0,
                 percent = reference and price / reference * 100 or nil,
                 link = link, quality = quality, class = class or "Unclassified",
-                subclass = subclass, texture = texture, equipLoc = equipLoc,
+                subclass = subclass, texture = texture, equipLoc = equipLoc, itemLevel = itemLevel,
             }
         end
     end

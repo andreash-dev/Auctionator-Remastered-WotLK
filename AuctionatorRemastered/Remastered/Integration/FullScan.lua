@@ -1,7 +1,10 @@
 -- Full-scan lifecycle. Own the returned AH buffer until analysis is finished;
 -- request pacing is separate from the CPU budget used to consume that buffer.
 local R=AuctionatorRemastered
-local S={budget=.003,maxRows=1000,timeout=30,maxRetries=2}
+-- maxRows caps rows read per frame alongside the time budget. Reading an
+-- uncached row makes the client ask the server for that item, so a low
+-- cap spreads those item queries out instead of bursting them (Warmane DCs).
+local S={budget=.003,maxRows=150,timeout=30,maxRetries=2}
 R.FullScan=S
 ATR_FS_NULL=0;ATR_FS_STARTED=1;ATR_FS_SLOW_QUERY_SENT=2
 ATR_FS_SLOW_QUERY_NEEDED=3;ATR_FS_ANALYZING=4;ATR_FS_UPDATING_DB=5;ATR_FS_CLEANING_UP=6

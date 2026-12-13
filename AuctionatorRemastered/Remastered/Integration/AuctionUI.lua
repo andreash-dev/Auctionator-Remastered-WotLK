@@ -2,6 +2,15 @@ local Elv=AuctionatorRemastered.UI.ElvUI
 local Layout=AuctionatorRemastered.UI.AuctionLayout
 local Dialogs=AuctionatorRemastered.UI.AuctionDialogs
 
+-- A raised AH can leave the inherited panel below its mouse-enabled parent.
+-- Repair only inverted ordering; preserve higher levels and all modal strata.
+local function syncMainPanelLevel()
+    local panel,parent=Atr_Main_Panel,AuctionFrame
+    if not panel or not parent or not panel:IsShown() or not parent:IsShown() then return end
+    local minimum=parent:GetFrameLevel()+1
+    if panel:GetFrameLevel()<minimum then panel:SetFrameLevel(minimum) end
+end
+
 -- Defer until all tab/skin hooks have finished; never replace their handlers.
 local pending = CreateFrame("Frame")
 pending:Hide()
@@ -10,6 +19,7 @@ local function schedule()
 end
 pending:SetScript("OnUpdate", function(self)
     self:Hide()
+    syncMainPanelLevel()
     Elv.SkinTabs()
     Elv.SkinButtons()
     Dialogs.StyleAdvancedButton()
@@ -30,6 +40,7 @@ AuctionatorRemastered.Legacy.Hook("Atr_AuctionFrameTab_OnClick", function()
 end)
 local lastPerItem
 AuctionatorRemastered.Legacy.Hook("Atr_UpdateUI", function()
+    syncMainPanelLevel()
     -- The core restores 805x341 on ordinary empty-Sell updates, not just tab
     -- switches. Correct it after every update, including when perItem is stable.
     Elv.FixDropTarget()
@@ -52,7 +63,10 @@ AuctionatorRemastered.Legacy.Hook("Atr_Init", function()
         Atr_Main_Panel:HookScript("OnShow", schedule)
         Atr_Main_Panel:HookScript("OnHide", Layout.Restore)
     end
-    if AuctionFrame then AuctionFrame:HookScript("OnHide", Layout.Restore) end
+    if AuctionFrame then
+        AuctionFrame:HookScript("OnShow", schedule)
+        AuctionFrame:HookScript("OnHide", Layout.Restore)
+    end
     schedule()
 end)
 

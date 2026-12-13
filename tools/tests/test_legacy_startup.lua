@@ -40,6 +40,7 @@ end
 Atr_SetupHookFunctions=noop;Atr_ShowHide_StartingPrice=noop;Atr_LocalizeFrames=noop
 function UIDropDownMenu_Initialize(frame) assert(frame,'Duration menu missing');dropdowns=dropdowns+1 end
 function UIDropDownMenu_SetSelectedValue(frame) assert(frame) end
+function UIDropDownMenu_SetText(frame,text) assert(frame);frame.text=text end
 function Atr_SelectPane() assert(gSellPane,'Panes must exist before selecting') end
 Atr_HideAllDialogs=noop;Atr_ClearScanCache=noop;OpenAllBags=noop
 local function reset()

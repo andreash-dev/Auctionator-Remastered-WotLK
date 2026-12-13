@@ -112,6 +112,7 @@ end
 entry('Flask A','Consumable','Flask');entry('Potion A','Consumable','Potion');entry('Potion B','Consumable','Potion')
 entry('Cloth Robe','Armor','Cloth');entry('Unknown Armor','Armor',nil);entry('Mystery','Unclassified',nil)
 for i=1,25 do entry('Glyph '..i,'Glyph','Class '..i) end
+local realBuildSnapshot=Atr_BuildBrowserSnapshot
 function Atr_BuildBrowserSnapshot() return sample end
 local nodes=Atr_BuildBrowserCategoryTree(sample,nil)
 check(#nodes==15 and nodes[2].label=='All items' and nodes[2].count==31,'collapsed root categories and total')
@@ -249,3 +250,75 @@ local raises=Atr_OfflineBrowser.raises or 0
 Atr_OfflineBrowser:Hide();Atr_OfflineBrowser:Show()
 check(Atr_OfflineBrowser.raises==raises+1,'reopening raises the complete Browser window above same-strata bag controls')
 print('PASS: Browser root level, top-level stacking and raise on reopen')
+
+-- Item level is GetItemInfo's fourth value; required level is deliberately different.
+function GetItemInfo(lookup)
+ if lookup=='item:777:0:0:0:0:0:0:0' or lookup=='Gear 777' then
+  return 'Gear 777','item:777',2,264,80,'Armor','Cloth',1,'INVTYPE_HEAD','icon'
+ end
+end
+local gear=Atr_GetBrowserItemMetadata('Gear 777',{id='777'})
+check(gear.itemLevel==264,'real item level is captured instead of required level')
+function GetItemInfo()end
+check(Atr_GetBrowserItemMetadata('Gear 777',{id='777'}).itemLevel==264,'learned item level survives an empty client cache')
+function Atr_MarketReference()return 200,'history',4 end
+gAtr_ScanDB={['Gear 777']={id='777',mr=100,lastScan=99000}}
+check(realBuildSnapshot()[1].itemLevel==264,'snapshot carries saved item level into sortable rows')
+-- Highest item is far past the first viewport and first 50 entries.
+sample={}
+for i=1,250 do sample[#sample+1]={name=string.format('Gear %03d',i),class='Armor',subclass='Cloth',equipLoc='INVTYPE_HEAD',itemLevel=i,price=100,reference=200,historyDays=4,seen=99000}end
+sample[#sample+1]={name='Highest gear',class='Armor',subclass='Cloth',equipLoc='INVTYPE_HEAD',itemLevel=999,price=100,reference=200,historyDays=4,seen=99000}
+sample[#sample+1]={name='Unknown iLvl',class='Armor',subclass='Cloth',equipLoc='INVTYPE_HEAD',price=100,reference=200,historyDays=4,seen=99000}
+Atr_RefreshOfflineBrowser()
+Atr_BrowserCategoryScroll.scripts.OnVerticalScroll(Atr_BrowserCategoryScroll,0)
+local all=category(nil);all.scripts.OnClick(all)
+Atr_BrowserSearch:SetText('');Atr_BrowserSearch.scripts.OnEnterPressed(Atr_BrowserSearch)
+Atr_BrowserSort_itemLevel.scripts.OnClick()
+local function firstResult()
+ for _,w in ipairs(widgets)do if w.fields and w.data and w:IsShown() then return w end end
+end
+check(firstResult().data.name=='Highest gear' and firstResult().fields[2].text=='999','first iLvl click sorts highest first across all 252 items')
+Atr_BrowserSort_itemLevel.scripts.OnClick()
+check(firstResult().data.itemLevel==1,'second click reverses the complete result set')
+for _,descending in ipairs({true,false})do
+ local sorted=Atr_FilterBrowserSnapshot(sample,'',nil,'itemLevel',descending)
+ check(#sorted==252 and sorted[#sorted].name=='Unknown iLvl','unknown iLvl stays last in both directions')
+end
+Atr_BrowserSearch:SetText('Unknown iLvl');Atr_BrowserSearch.scripts.OnEnterPressed(Atr_BrowserSearch)
+check(firstResult().fields[2].text=='–','unknown item level uses dash in the view')
+print('PASS: cached iLvl metadata, snapshot propagation, whole-result sorting beyond 50 rows, reverse order and unknown values')
+-- Hidden non-equipment template levels are not equipment iLvl.
+AUCTIONATOR_BROWSER_ITEMS['18 Pound Salmon']={class='Miscellaneous',subclass='Junk',equipLoc='INVTYPE_HOLDABLE',itemLevel=55,link='item:13902'}
+AUCTIONATOR_BROWSER_ITEMS['Bag']={class='Container',itemLevel=70}
+AUCTIONATOR_BROWSER_ITEMS['Coin']={class='Miscellaneous',itemLevel=1}
+AUCTIONATOR_BROWSER_ITEMS['White gun']={class='Weapon',quality=1,itemLevel=31}
+for _,name in ipairs({'18 Pound Salmon','Bag','Coin'})do
+ check(Atr_GetBrowserItemMetadata(name,{}).itemLevel==nil,'hidden non-gear level suppressed for '..name)
+end
+check(Atr_GetBrowserItemMetadata('White gun',{}).itemLevel==31,'valid white-quality weapons still show item level')
+local spearLink='|cff1eff00|Hitem:36609:0:0:0:0:0:-44:0:76|h[Abandoned Spear of the Elder]|h|r'
+AUCTIONATOR_BROWSER_ITEMS['Abandoned Spear of the Elder']={class='Weapon',subclass='Polearms',equipLoc='INVTYPE_2HWEAPON',link=spearLink,quality=2}
+local available=false;local exactReads=0
+function GetItemInfo(lookup)
+ if lookup==spearLink then
+  exactReads=exactReads+1
+  if available then return 'Abandoned Spear of the Elder',spearLink,2,170,77,'Weapon','Polearms',1,'INVTYPE_2HWEAPON','spear-icon' end
+ end
+end
+check(Atr_GetBrowserItemMetadata('Abandoned Spear of the Elder',{id='36609:-44'}).itemLevel==nil,'uncached spear starts unknown')
+available=true
+check(Atr_GetBrowserItemMetadata('Abandoned Spear of the Elder',{id='36609:-44'}).itemLevel==170 and exactReads>0,'exact observed suffix/player-level link is preferred over a synthesized one')
+AUCTIONATOR_BROWSER_ITEMS['Abandoned Spear of the Elder'].itemLevel=nil;available=false
+sample={{name='Abandoned Spear of the Elder',class='Weapon',subclass='Polearms',equipLoc='INVTYPE_2HWEAPON',link=spearLink,itemKey='item:36609:-44',price=100,reference=200,historyDays=4,seen=99000}}
+Atr_BrowserSearch:SetText('');Atr_RefreshOfflineBrowser()
+local spearRow=firstResult()
+check(spearRow.fields[2].text=='–','initial row has unknown iLvl')
+spearRow.scripts.OnEnter(spearRow)
+available=true;spearRow.scripts.OnUpdate(spearRow,.2)
+check(spearRow.fields[2].text=='170' and spearRow.data.itemLevel==170,'hover repairs cached item level without reopening the browser')
+local filtered=Atr_BrowserScroll.count
+Atr_OfflineBrowser.scripts.OnUpdate(Atr_OfflineBrowser)
+check(Atr_BrowserScroll.count==filtered and Atr_BrowserSearch:GetText()=='','deferred iLvl resort preserves current filters')
+spearRow.scripts.OnLeave(spearRow)
+check(not spearRow.itemLevelHover,'leaving row stops metadata polling')
+print('PASS: hidden junk/bag/coin levels, real white gear, exact suffix link and late-cache hover refresh')

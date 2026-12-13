@@ -4,6 +4,25 @@ A remastered edition of Auctionator 3.1.5 for World of Warcraft: Wrath of the Li
 
 **Auctionator Remastered by Nisho.** Based on the original Auctionator by **Zirco (Thunderhorn US)**. Original contributor credits are retained.
 
+## 1.0.2 — 2026-12-13
+
+### Offline Browser and crafting
+
+- Click iLvl to sort all filtered results, highest first. Click again to reverse the order. Items without a known equipment level stay at the end in both directions.
+- Display item level for weapons and armor. Hide internal levels on other items such as bags and fish. Use the item level from the matching item link and refresh missing values as item information becomes available on hover.
+- Shift-click a result or its detail icon to insert the exact item link into an open chat, including random suffixes when available.
+- With the Browser open, Shift-click a crafting recipe to search for its output or a reagent to look up its saved price. Clear category restrictions for the new search and respect active chat input.
+
+### Buying and selling
+
+- Restore the Auctionator panel above the auction window if their frame order changes. This fixes unresponsive Buy controls and also covers Sell and Undercuts in both interface styles.
+- Keep a manually selected auction duration across postings, item changes and auction house visits until logout or UI reload. The saved default stays unchanged.
+
+### Scanning and localization
+
+- Limit Fast Scan processing to 150 rows per frame, down from 1,000, while retaining the 3 ms time budget. This spreads client work across frames. Intermittent Warmane disconnects remain unresolved.
+- Convert Swedish and French translations to UTF-8. Correct French escape sequences and a Swedish typo.
+
 ## 1.0.1 — 2026-11-26
 
 - Isolate Remastered version requests and replies from original Auctionator's addon-message channel, preventing original version 3.1.5 from being reported as an update to Remastered 1.x.

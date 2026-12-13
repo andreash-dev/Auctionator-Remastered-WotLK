@@ -1,10 +1,14 @@
-# Auctionator Remastered 1.0.1
+# Auctionator Remastered 1.0.2
 
-A small bug-fix update following the 1.0 release.
+Version 1.0.2 makes it easier to look up crafting materials, compare gear and post several auctions in a row.
 
-- **Correct version notifications:** original Auctionator 3.1.5 no longer appears as a newer version of Auctionator Remastered. Remastered version messages now use a separate channel, with numeric version comparisons. Shopping-list sharing is unchanged.
-- **Shopping Planner window order:** opening Shopping lists brings the Planner in front of Offline Browser, including when the Planner is already open.
+- **Offline Browser** — Sort weapons and armor by item level across all matching results. Shift-click an item to link it in an open chat.
+- **Crafting** — With the Offline Browser open, Shift-click a recipe or material to search your saved prices. An active chat takes priority.
+- **Selling** — Choose 12, 24 or 48 hours once and Sell remembers it for the rest of the session. Reloading the UI or logging out restores your saved default.
+- **Buy** — Fixed an issue where the auction window could block clicks on the search field and buttons.
+- **Fast Scan** — Large scans now process fewer auctions per frame to spread out the work. Disconnects can still occur on Warmane.
+- **Languages** — Fixed display issues with Swedish and French characters.
 
-Saved prices, history, shopping lists and preferences are preserved. The ZIP contains only `AuctionatorRemastered/` and `AuctionatorRemastered_Startup/` at its root. Close WoW, replace both folders, then restart.
+Your saved prices, history, shopping lists and preferences carry over. Close WoW and replace both addon folders to update.
 
-[Detailed patch notes](https://github.com/andreash-dev/Auctionator-Remastered-WotLK/blob/main/RELEASE_CHANGELOG.md)
+[Detailed patch notes](https://github.com/andreash-dev/Auctionator-Remastered-WotLK/blob/v1.0.2/RELEASE_CHANGELOG.md)
