@@ -11,6 +11,8 @@ local function widget(name)
     end
     function f:RegisterEvent(event) self.events[event]=true end
     function f:IsShown() return self.shown end
+    function f:GetFrameLevel() return self.level or 1 end
+    function f:SetFrameLevel(value) self.level=value end
     function f:Hide() self.shown=false end
     function f:Show() self.shown=true;if self.scripts.OnShow then self.scripts.OnShow(self) end end
     function f:SetText(value) self.text=value end

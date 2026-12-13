@@ -1864,16 +1864,15 @@ end
 
 -----------------------------------------
 
-function Atr_ResetDuration()
-
-	local durMenu = _G["Atr_Duration"]
-
-	UIDropDownMenu_Initialize (durMenu, Atr_Duration_Initialize);
-
-	if (AUCTIONATOR_DEF_DURATION == "S") then UIDropDownMenu_SetSelectedValue(durMenu, 1); end;
-	if (AUCTIONATOR_DEF_DURATION == "M") then UIDropDownMenu_SetSelectedValue(durMenu, 2); end;
-	if (AUCTIONATOR_DEF_DURATION == "L") then UIDropDownMenu_SetSelectedValue(durMenu, 3); end;
-
+-- Manual Sell selections last until UI reload/logout; the saved preference
+-- remains the initial default for the next session.
+local sessionSellDuration;
+function Atr_ResetDuration(durMenu)
+ durMenu=durMenu or _G["Atr_Duration"];
+ local value=sessionSellDuration or ({S=1,M=2,L=3})[AUCTIONATOR_DEF_DURATION] or 1;
+ UIDropDownMenu_Initialize(durMenu,Atr_Duration_Initialize);
+ UIDropDownMenu_SetSelectedValue(durMenu,value);
+ UIDropDownMenu_SetText(durMenu,({AUCTION_DURATION_ONE,AUCTION_DURATION_TWO,AUCTION_DURATION_THREE})[value]);
 end
 
 -----------------------------------------
@@ -4605,12 +4604,7 @@ end
 -----------------------------------------
 
 function Atr_Duration_OnShow(self)
-	UIDropDownMenu_Initialize (self, Atr_Duration_Initialize);
-	local val = UIDropDownMenu_GetSelectedValue(self)
-
-	if (val == nil) then
-		UIDropDownMenu_SetSelectedValue (self, 1);
-	end
+ Atr_ResetDuration(self);
 end
 
 -----------------------------------------
@@ -4627,8 +4621,10 @@ end
 
 function Atr_Duration_OnClick(self)
 
-	UIDropDownMenu_SetSelectedValue (self.owner, self.value);
-	Atr_SetDepositText();
+ if self.value~=1 and self.value~=2 and self.value~=3 then return; end
+ sessionSellDuration=self.value;
+ Atr_ResetDuration(self.owner);
+ Atr_SetDepositText();
 end
 
 

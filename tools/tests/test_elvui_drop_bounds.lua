@@ -18,6 +18,8 @@ local function widget(width,height,left,right,scale)
     function frame:Show() self.shown=true end
     function frame:Hide() self.shown=false end
     function frame:IsShown() return self.shown end
+    function frame:GetFrameLevel() return self.level or 1 end
+    function frame:SetFrameLevel(value) self.level=value end
     function frame:RegisterEvent() end
     function frame:SetScript(event,callback) self[event]=callback end
     return frame

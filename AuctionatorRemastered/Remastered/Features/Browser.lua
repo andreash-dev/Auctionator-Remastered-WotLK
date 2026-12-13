@@ -32,10 +32,14 @@ local selectedSubclass, selectedSlot, categoryScroll, expandedClass, expandedSub
 local categoryNodes, headerButtons = {}, {}
 local shoppingMenu, shoppingItem
 local refreshButton, metadataStatus, chartButton
+local browserChatInsert
 local function insertChatLink(entry)
     -- Only exact known links are safe for random-suffix items.
-    if entry and entry.link and IsShiftKeyDown() and Atr_InsertChatLink then
-        return Atr_InsertChatLink(entry.link)
+    if entry and entry.link and IsShiftKeyDown() then
+        -- Bypass our input-routing hook: a Browser row is a chat-link source,
+        -- never another search into the same Browser.
+        local insert=browserChatInsert or Atr_InsertChatLink
+        return insert and insert(entry.link)
     end
 end
 local function money(value)
@@ -171,6 +175,14 @@ function Atr_InsertBrowserSearchLink(link)
     local focus=GetCurrentKeyboardFocus and GetCurrentKeyboardFocus()
     -- Keep intentional chat and other edit-box input working normally.
     if focus and focus~=target then return false end
+    if not focus and not (target.HasFocus and target:HasFocus()) then
+        -- Some 3.3.5 clients do not expose GetCurrentKeyboardFocus.
+        local chat=ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+        for _,box in pairs({active=chat,legacy=ChatFrameEditBox,first=ChatFrame1EditBox,
+            default=DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.editBox}) do
+            if box.IsShown and box:IsShown() then return false end
+        end
+    end
     if type(link)~="string" then return false end
     local kind,id=link:match("|H(%a+):(%d+)")
     if not kind then kind,id=link:match("^(%a+):(%d+)") end
@@ -192,6 +204,7 @@ function Atr_InstallBrowserLinkHooks()
     for _,name in ipairs({"ChatEdit_InsertLink","HandleModifiedItemClick","ContainerFrameItemButton_OnModifiedClick"}) do
         if not browserLinkHooks[name] and type(_G[name])=="function" then
             local original=_G[name]
+            if name=="ChatEdit_InsertLink" then browserChatInsert=original end
             if name=="ContainerFrameItemButton_OnModifiedClick" then
                 _G[name]=function(slot,button,...)
                     if button=="LeftButton" and IsShiftKeyDown() and slot and slot.GetParent and slot.GetID then
@@ -210,6 +223,23 @@ function Atr_InstallBrowserLinkHooks()
             browserLinkHooks[name]=true
         end
     end
+    -- Native recipe-list clicks only select a recipe; they do not pass through
+    -- ChatEdit_InsertLink. Observe selection without replacing its behavior.
+    for _,spec in ipairs({{"TradeSkillSkillButton_OnClick","GetTradeSkillItemLink"},
+        {"CraftButton_OnClick","GetCraftItemLink"}}) do
+        local handler,getLink=spec[1],spec[2]
+        if not browserLinkHooks[handler] and type(_G[handler])=="function" then
+            hooksecurefunc(handler,function(button,mouse)
+                if mouse and mouse~="LeftButton" then return end
+                if not IsShiftKeyDown() or not button or not button.GetID then return end
+                local index=button:GetID()
+                if index and index>0 and type(_G[getLink])=="function" then
+                    Atr_InsertBrowserSearchLink(_G[getLink](index))
+                end
+            end)
+            browserLinkHooks[handler]=true
+        end
+    end
 end
 Atr_InstallBrowserLinkHooks()
 local skilletLinkHooked=false
@@ -224,7 +254,7 @@ local function hookSkilletLinks()
     end
 end
 local linkEvents=CreateFrame("Frame")
-linkEvents:RegisterEvent("ADDON_LOADED");linkEvents:RegisterEvent("TRADE_SKILL_SHOW")
+linkEvents:RegisterEvent("ADDON_LOADED");linkEvents:RegisterEvent("TRADE_SKILL_SHOW");linkEvents:RegisterEvent("CRAFT_SHOW")
 linkEvents:SetScript("OnEvent",function() Atr_InstallBrowserLinkHooks();hookSkilletLinks() end)
 hookSkilletLinks()
 

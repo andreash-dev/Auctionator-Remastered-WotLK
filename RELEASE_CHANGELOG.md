@@ -4,12 +4,24 @@ A remastered edition of Auctionator 3.1.5 for World of Warcraft: Wrath of the Li
 
 **Auctionator Remastered by Nisho.** Based on the original Auctionator by **Zirco (Thunderhorn US)**. Original contributor credits are retained.
 
-## Unreleased
+## 1.0.2 — 2026-12-13
 
-- Offline Browser: add a sortable item level (iLvl) column for weapons and armor.
-- Fix Swedish and French locale files: convert them from Windows-1252 to UTF-8 so accented characters display correctly, and fix a few broken escapes and a Swedish typo.
-- Fast full scan: read at most 150 auction rows per frame (previously 1000), in addition to the existing 3 ms frame budget. Reading uncached rows makes the client query the server for item details, so this spreads those queries out. An attempt to reduce Warmane disconnects; not a guaranteed fix.
-- Add a full-scan phase log (`/atrscanlog`, `/atrscanlog clear`). It keeps the last 10 scans with phase, rows read, latency and client stalls, and reports an interrupted scan in chat after a disconnect. It only observes and never sends queries.
+### Offline Browser and crafting
+
+- Click iLvl to sort all filtered results, highest first. Click again to reverse the order. Items without a known equipment level stay at the end in both directions.
+- Display item level for weapons and armor. Hide internal levels on other items such as bags and fish. Use the item level from the matching item link and refresh missing values as item information becomes available on hover.
+- Shift-click a result or its detail icon to insert the exact item link into an open chat, including random suffixes when available.
+- With the Browser open, Shift-click a crafting recipe to search for its output or a reagent to look up its saved price. Clear category restrictions for the new search and respect active chat input.
+
+### Buying and selling
+
+- Restore the Auctionator panel above the auction window if their frame order changes. This fixes unresponsive Buy controls and also covers Sell and Undercuts in both interface styles.
+- Keep a manually selected auction duration across postings, item changes and auction house visits until logout or UI reload. The saved default stays unchanged.
+
+### Scanning and localization
+
+- Limit Fast Scan processing to 150 rows per frame, down from 1,000, while retaining the 3 ms time budget. This spreads client work across frames. Intermittent Warmane disconnects remain unresolved.
+- Convert Swedish and French translations to UTF-8. Correct French escape sequences and a Swedish typo.
 
 ## 1.0.1 — 2026-11-26
 

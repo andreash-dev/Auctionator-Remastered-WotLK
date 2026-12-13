@@ -10,7 +10,8 @@ local focused,shown,shift,mouse=true,true,true,false
 local search={};local filters=0;local registered=0;local skilletCallback
 local window={scripts={}}
 local earlyChat,earlyModified,earlySplit=0,0,0
-ChatEdit_InsertLink=function() earlyChat=earlyChat+1;return 'early chat' end
+local lastChatLink
+ChatEdit_InsertLink=function(link) lastChatLink=link;earlyChat=earlyChat+1;return 'early chat' end
 HandleModifiedItemClick=function() earlyModified=earlyModified+1;return 'early modified' end
 ContainerFrameItemButton_OnModifiedClick=function() earlySplit=earlySplit+1;return 'early split' end
 function window:IsShown() return shown end
@@ -31,8 +32,11 @@ function GetTradeSkillItemLink() return '|cffffffff|Hitem:1:0|h[Linen Cloth]|h|r
 local first=assert(browser:find('function Atr_InsertBrowserSearchLink',1,true))
 local last=assert(browser:find('local function createWindow()',first,true))
 local code=browser:sub(first,last-1)
-local binding=assert(loadstring('return function(window,search,applyFilters)\nlocal selectedClass,selectedSubclass="Armor","Plate"\nlocal searchLinkTarget=false\n'..code..'\nreturn function() return selectedClass,selectedSubclass end, function(value) searchLinkTarget=value end end'))()
-local categories,arm=binding(window,search,function() filters=filters+1 end)
+local helperStart=assert(browser:find('local browserChatInsert',1,true))
+local helperEnd=assert(browser:find('local function money',helperStart,true))
+local chatHelper=browser:sub(helperStart,helperEnd-1)
+local binding=assert(loadstring('return function(window,search,applyFilters)\nlocal selectedClass,selectedSubclass="Armor","Plate"\nlocal searchLinkTarget=false\n'..chatHelper..'\n'..code..'\nreturn function() return selectedClass,selectedSubclass end, function(value) searchLinkTarget=value end, insertChatLink end'))()
+local categories,arm,insertFromBrowser=binding(window,search,function() filters=filters+1 end)
 local n=0
 local function check(ok,message) n=n+1;assert(ok,message) end
 check(registered==1,'Skillet hook installed once')
@@ -123,3 +127,41 @@ check(auctionator_ChatEdit_InsertLink(GetTradeSkillItemLink())=='early chat' and
 assert(loadstring('return function(original)\nlocal auctionator_orig_ContainerFrameItemButton_OnModifiedClick=original\n'..bagHandler..'\nend'))()(installed)
 check(Atr_ContainerFrameItemButton_OnModifiedClick(slot,'LeftButton')=='early split' and earlySplit==1,'later AH hook preserves normal stack splitting')
 print('PASS: '..n..' browser link input, focus, profession and chat routing checks')
+
+-- Browser rows bypass search routing and preserve exact suffix-bearing links.
+shown=true;focused=false;shift=true;GetCurrentKeyboardFocus=nil
+local exact='|cff1eff00|Hitem:36609:0:0:0:0:0:-44:0:76|h[Abandoned Spear of the Elder]|h|r'
+search.text='keep my search';local beforeChat=earlyChat
+check(insertFromBrowser({link=exact})=='early chat' and earlyChat==beforeChat+1 and lastChatLink==exact,'Browser links exact item directly into chat before first AH hooks')
+check(search.text=='keep my search','outgoing Browser link cannot search its own Browser')
+check(not insertFromBrowser({name='Unknown item'}),'missing exact links are not invented')
+-- Legacy clients can lack keyboard-focus API: an open chat still wins.
+ChatFrame1EditBox={IsShown=function()return true end}
+beforeChat=earlyChat
+check(ChatEdit_InsertLink(GetTradeSkillItemLink())=='early chat' and earlyChat==beforeChat+1 and search.text=='keep my search','open chat is protected without keyboard-focus API')
+ChatFrame1EditBox=nil
+local nativeClicks,craftClicks=0,0
+TradeSkillSkillButton_OnClick=function()nativeClicks=nativeClicks+1 end
+CraftButton_OnClick=function()craftClicks=craftClicks+1 end
+GetCraftItemLink=GetTradeSkillItemLink
+function hooksecurefunc(handler,callback)
+ local original=_G[handler]
+ _G[handler]=function(...)original(...);callback(...)end
+end
+Atr_InstallBrowserLinkHooks()
+local recipe={GetID=function()return 7 end}
+TradeSkillSkillButton_OnClick(recipe,'LeftButton')
+check(nativeClicks==1 and search.text=='Linen Cloth','Shift recipe click searches output while retaining native selection')
+search.text='unchanged';shift=false;TradeSkillSkillButton_OnClick(recipe,'LeftButton')
+check(nativeClicks==2 and search.text=='unchanged','ordinary native recipe selection unchanged')
+shift=true;TradeSkillSkillButton_OnClick(recipe,'RightButton')
+check(search.text=='unchanged','right-click is not repurposed')
+CraftButton_OnClick(recipe,'LeftButton')
+check(craftClicks==1 and search.text=='Linen Cloth','legacy Craft menu output routes into Browser')
+search.text='chat priority';ChatFrame1EditBox={IsShown=function()return true end}
+TradeSkillSkillButton_OnClick(recipe,'LeftButton')
+check(search.text=='chat priority','native recipe hook respects open chat')
+ChatFrame1EditBox=nil;shown=false;search.text='hidden'
+TradeSkillSkillButton_OnClick(recipe,'LeftButton')
+check(search.text=='hidden','hidden Browser does not capture recipe clicks')
+print('PASS: exact outgoing chat links, no self-search, legacy chat focus and native TradeSkill/Craft recipe input')
